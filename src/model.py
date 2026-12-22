@@ -13,6 +13,27 @@ from collections import Counter
 import numpy as np
 
 TOKEN_PATTERN = re.compile(r"[a-z][a-z']+")
+MAX_BATCH_SIZE = 10_000
+MAX_TEXT_CHARS = 50_000
+
+
+def _validate_texts(texts) -> list:
+    texts = list(texts)
+    if len(texts) > MAX_BATCH_SIZE:
+        raise ValueError(f"batch size is capped at {MAX_BATCH_SIZE}")
+    for text in texts:
+        if not isinstance(text, str) or len(text) > MAX_TEXT_CHARS:
+            raise ValueError(
+                f"each text must be a string of at most {MAX_TEXT_CHARS} characters")
+    return texts
+
+
+def _validate_batch(X) -> np.ndarray:
+    X = np.asarray(X, dtype=float)
+    if X.ndim != 2 or X.shape[0] > MAX_BATCH_SIZE:
+        raise ValueError(
+            f"expected a 2-D batch of at most {MAX_BATCH_SIZE} rows")
+    return X
 
 
 def tokenize(text: str) -> list:
@@ -26,7 +47,7 @@ class TfidfVectorizer:
         self.sublinear_tf = sublinear_tf
 
     def fit(self, texts):
-        texts = list(texts)
+        texts = _validate_texts(texts)
         doc_freq = Counter()
         for text in texts:
             doc_freq.update(set(tokenize(text)))
@@ -43,7 +64,7 @@ class TfidfVectorizer:
         return self
 
     def transform(self, texts):
-        texts = list(texts)
+        texts = _validate_texts(texts)
         X = np.zeros((len(texts), len(self.vocabulary_)))
         for row, text in enumerate(texts):
             counts = Counter(w for w in tokenize(text) if w in self.vocabulary_)
@@ -71,7 +92,7 @@ class MultinomialNaiveBayes:
         self.alpha = alpha
 
     def fit(self, X, y):
-        X = np.asarray(X, dtype=float)
+        X = _validate_batch(X)
         y = np.asarray(y)
         if (X < 0).any():
             raise ValueError("multinomial NB needs non-negative features")
@@ -90,7 +111,7 @@ class MultinomialNaiveBayes:
         return self
 
     def joint_log_likelihood(self, X):
-        X = np.asarray(X, dtype=float)
+        X = _validate_batch(X)
         return X @ self.feature_log_prob_.T + self.class_log_prior_
 
     def predict(self, X):
