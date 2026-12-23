@@ -54,5 +54,24 @@ class TestNaiveBayes(unittest.TestCase):
         self.assertEqual(m["recall"], 0.5)
 
 
+
+class TestSecurityBounds(unittest.TestCase):
+    def test_transform_rejects_oversized_batch_and_text(self):
+        vec = TfidfVectorizer(min_df=1).fit(["free prize", "meeting tuesday"])
+        with self.assertRaises(ValueError):
+            vec.transform(["free prize"] * 10_001)
+        with self.assertRaises(ValueError):
+            vec.transform(["x" * 50_001])
+
+    def test_predict_rejects_oversized_batch(self):
+        vec = TfidfVectorizer(min_df=1)
+        X = vec.fit_transform(["free cash prize", "meeting report tuesday"] * 10)
+        model = MultinomialNaiveBayes().fit(X, np.array([1, 0] * 10))
+        big = np.zeros((10_001, X.shape[1]))
+        with self.assertRaises(ValueError):
+            model.predict(big)
+        with self.assertRaises(ValueError):
+            model.predict_proba(big)
+
 if __name__ == "__main__":
     unittest.main()
